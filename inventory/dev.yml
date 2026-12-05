@@ -1,0 +1,15 @@
+# Docker lab from docker-compose.yml. Every host is reached through a published
+# SSH port on localhost; lab_ip is its address on the private lab network (used
+# for firewall rules between servers).
+all:
+  vars:
+    ansible_host: 127.0.0.1
+    ansible_user: ubuntu
+  children:
+    web:
+      hosts:
+        web1: {ansible_port: 2221, lab_ip: 172.30.0.11}
+        web2: {ansible_port: 2222, lab_ip: 172.30.0.12}
+    db:
+      hosts:
+        db1: {ansible_port: 2223, lab_ip: 172.30.0.21}

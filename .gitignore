@@ -14,3 +14,8 @@ Thumbs.db
 .vscode/
 *.log
 .env
+
+# Ansible / lab
+*.retry
+.ansible/
+targets/dev_key.pub

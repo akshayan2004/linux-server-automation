@@ -1,0 +1,39 @@
+# Test lab: three throwaway Ubuntu 24.04 servers reachable over SSH on localhost.
+#   make up / make down / make reset
+name: lsa
+
+x-server: &server
+  build: ./targets
+  image: lsa-target:24.04
+  privileged: true            # systemd, ufw (iptables) and fail2ban need it
+  tmpfs: [/run, /run/lock]
+  restart: "no"
+
+services:
+  web1:
+    <<: *server
+    hostname: web1
+    container_name: lsa-web1
+    ports: ["2221:22"]
+    networks:
+      lab: {ipv4_address: 172.30.0.11}
+  web2:
+    <<: *server
+    hostname: web2
+    container_name: lsa-web2
+    ports: ["2222:22"]
+    networks:
+      lab: {ipv4_address: 172.30.0.12}
+  db1:
+    <<: *server
+    hostname: db1
+    container_name: lsa-db1
+    ports: ["2223:22"]
+    networks:
+      lab: {ipv4_address: 172.30.0.21}
+
+networks:
+  lab:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
