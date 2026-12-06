@@ -40,6 +40,17 @@
     group: root
     mode: "0644"
 
+# In a privileged container /proc/kmsg is the HOST's kernel log, so rsyslog
+# would copy every WSL/Docker kernel message into this server's logs (and the
+# 3 lab servers would compete for them). Real servers keep kernel logging.
+- name: Stop rsyslog reading the kernel log in containers
+  ansible.builtin.lineinfile:
+    path: /etc/rsyslog.conf
+    regexp: '^#?module\(load="imklog"'
+    line: '#module(load="imklog" permitnonkernelfacility="on")  # off: container shares the host kernel'
+  when: common_in_container
+  notify: Restart rsyslog
+
 - name: Enable and start base services
   ansible.builtin.systemd_service:
     name: "{{ item }}"
