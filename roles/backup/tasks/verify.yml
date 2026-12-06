@@ -1,0 +1,52 @@
+---
+- name: Read the backup script and folder
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: backup_verify_stat
+  loop:
+    - "{{ backup_script_path }}"
+    - "{{ backup_dest }}"
+
+- name: Check the script is executable and the folder is root-only
+  ansible.builtin.assert:
+    that:
+      - backup_verify_stat.results[0].stat.mode == '0755' and backup_verify_stat.results[0].stat.pw_name == 'root'
+      - backup_verify_stat.results[1].stat.isdir and backup_verify_stat.results[1].stat.mode == '0700'
+      - backup_verify_stat.results[1].stat.pw_name == 'root'
+    fail_msg: "{{ backup_script_path }} must be 0755 root, {{ backup_dest }} a 0700 root folder"
+    quiet: true
+
+- name: Check the script parses
+  ansible.builtin.command: bash -n {{ backup_script_path }}
+  changed_when: false
+  check_mode: false
+
+- name: Read the cron file
+  ansible.builtin.slurp:
+    src: /etc/cron.d/server-backup
+  register: backup_verify_cron
+
+- name: Check the nightly backup and weekly verify are scheduled
+  ansible.builtin.assert:
+    that:
+      - backup_verify_cronfile is search('(?m)^' ~ backup_minute ~ ' ' ~ backup_hour ~ ' \* \* \* root ' ~ backup_verify_cmd ~ ' -l -d ')
+      - backup_verify_cronfile is search('(?m)^' ~ backup_minute ~ ' \d+ \* \* ' ~ backup_verify_weekday ~ ' root ' ~ backup_verify_cmd ~ ' -l -V ')
+    fail_msg: "/etc/cron.d/server-backup is not as expected:\n{{ backup_verify_cronfile }}"
+    quiet: true
+  vars:
+    backup_verify_cronfile: "{{ backup_verify_cron.content | b64decode }}"
+    backup_verify_cmd: "{{ backup_script_path | regex_escape }}"
+
+# Only when backups exist (a fresh server has none until the first night).
+- name: Check every kept backup still matches its checksum
+  ansible.builtin.shell: |
+    set -o pipefail
+    if find {{ backup_dest | quote }} -maxdepth 1 -name '*.tar.gz' | grep -q .; then
+      {{ backup_script_path }} -V -d {{ backup_dest | quote }}
+    else
+      echo "no backups yet"
+    fi
+  args:
+    executable: /bin/bash
+  changed_when: false
+  check_mode: false

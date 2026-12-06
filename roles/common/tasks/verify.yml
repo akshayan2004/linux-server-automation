@@ -1,0 +1,101 @@
+---
+# Read-only checks of what main.yml sets up. Run by playbooks/verify.yml.
+- name: Read installed packages
+  ansible.builtin.package_facts:
+
+- name: Read services
+  ansible.builtin.service_facts:
+
+- name: Check the base packages are installed
+  ansible.builtin.assert:
+    that: common_packages | difference(ansible_facts.packages.keys()) | length == 0
+    fail_msg: "Missing packages: {{ common_packages | difference(ansible_facts.packages.keys()) }}"
+    quiet: true
+
+- name: Check cron and rsyslog are running and start at boot
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.services[item + '.service'].state == 'running'
+      - ansible_facts.services[item + '.service'].status == 'enabled'
+    fail_msg: "{{ item }} is not running and enabled"
+    quiet: true
+  loop: [cron, rsyslog]
+
+- name: Check NTP time sync is enabled (and running on real machines)
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.services['systemd-timesyncd.service'].status == 'enabled'
+      - common_in_container or ansible_facts.services['systemd-timesyncd.service'].state == 'running'
+    fail_msg: systemd-timesyncd is not enabled/running
+    quiet: true
+
+- name: Read the timezone link
+  ansible.builtin.stat:
+    path: /etc/localtime
+  register: common_verify_localtime
+
+- name: Read /etc/timezone
+  ansible.builtin.slurp:
+    src: /etc/timezone
+  register: common_verify_timezone
+
+- name: Check the timezone
+  ansible.builtin.assert:
+    that:
+      - common_verify_localtime.stat.lnk_source == '/usr/share/zoneinfo/' + common_timezone
+      - (common_verify_timezone.content | b64decode | trim) == common_timezone
+    fail_msg: "Timezone is not {{ common_timezone }}"
+    quiet: true
+
+# apt-config shows the settings apt will actually use, after every file is merged.
+- name: Read the effective apt settings
+  ansible.builtin.command: apt-config dump
+  register: common_verify_apt
+  changed_when: false
+  check_mode: false
+
+- name: Check automatic security updates are on
+  ansible.builtin.assert:
+    that:
+      - common_verify_apt.stdout is search('APT::Periodic::Update-Package-Lists "1";')
+      - common_verify_apt.stdout is search('APT::Periodic::Unattended-Upgrade "1";')
+      - common_verify_apt.stdout is search('Unattended-Upgrade::Automatic-Reboot "' ~ (common_auto_reboot | lower) ~ '";')
+    fail_msg: unattended-upgrades is not configured as expected
+    quiet: true
+
+- name: Read the journald drop-in
+  ansible.builtin.slurp:
+    src: /etc/systemd/journald.conf.d/50-size-cap.conf
+  register: common_verify_journald
+
+- name: Check the journal is persistent and capped
+  ansible.builtin.assert:
+    that:
+      - (common_verify_journald.content | b64decode) is search('(?m)^Storage=persistent$')
+      - (common_verify_journald.content | b64decode) is search('(?m)^SystemMaxUse=' ~ common_journal_max_use ~ '$')
+    fail_msg: journald is not persistent with SystemMaxUse={{ common_journal_max_use }}
+    quiet: true
+
+- name: Look for /var/log/auth.log
+  ansible.builtin.stat:
+    path: /var/log/auth.log
+  register: common_verify_authlog
+
+- name: Check auth.log exists (fail2ban and logscan read it)
+  ansible.builtin.assert:
+    that: common_verify_authlog.stat.exists
+    fail_msg: /var/log/auth.log is missing; is rsyslog running?
+    quiet: true
+
+- name: Read rsyslog.conf
+  ansible.builtin.slurp:
+    src: /etc/rsyslog.conf
+  register: common_verify_rsyslog
+  when: common_in_container
+
+- name: Check rsyslog does not read the host's kernel log (containers)
+  ansible.builtin.assert:
+    that: (common_verify_rsyslog.content | b64decode) is not search('(?m)^module\(load="imklog"')
+    fail_msg: rsyslog in this container still loads imklog
+    quiet: true
+  when: common_in_container

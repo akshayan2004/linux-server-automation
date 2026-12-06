@@ -1,0 +1,16 @@
+---
+# Checks the end state of every server without changing anything. Each role
+# checks itself (roles/<role>/tasks/verify.yml) using the same variables the
+# playbook applied, so this tests "did the servers end up as configured".
+#   make verify
+- name: Verify every server
+  hosts: all
+  become: true
+  tasks:
+    - name: Verify role {{ verify_role }}
+      ansible.builtin.include_role:
+        name: "{{ verify_role }}"
+        tasks_from: verify
+      loop: [common, users, ssh_hardening, firewall, fail2ban, backup, logscan]
+      loop_control:
+        loop_var: verify_role

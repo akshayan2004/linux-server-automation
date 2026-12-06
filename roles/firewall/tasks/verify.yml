@@ -1,0 +1,61 @@
+---
+- name: Read the firewall status
+  ansible.builtin.command: ufw status verbose
+  register: firewall_verify_status
+  changed_when: false
+  check_mode: false
+
+- name: Check the firewall is on with the default policies
+  ansible.builtin.assert:
+    that:
+      - firewall_verify_status.stdout is search('(?m)^Status: active$')
+      - firewall_verify_status.stdout is search('Default: deny \(incoming\), allow \(outgoing\), deny \(routed\)')
+      - firewall_verify_status.stdout is search('(?m)^' ~ firewall_ssh_port ~ '/tcp\s+' ~ ('LIMIT' if firewall_ssh_limit else 'ALLOW') ~ ' IN\s+Anywhere')
+    fail_msg: "ufw is off, has the wrong default policies or no SSH rule:\n{{ firewall_verify_status.stdout }}"
+    quiet: true
+
+# Saved as a fact so the other servers can read it: a template inside another
+# host's variables (db's "from" list) is not rendered when read via hostvars.
+- name: Publish this server's allow rules
+  ansible.builtin.set_fact:
+    firewall_verify_rules: "{{ firewall_allow | rejectattr('delete', 'true') | list }}"
+
+# Real traffic, not just the rule list: from this server, connect to every
+# other server on every port some firewall_allow rule mentions. "dropped" means
+# the firewall ate the packets (timeout); "refused"/"open" means it let them
+# through (refused = nothing listens there yet). Only servers still running in
+# this play are tested (one that already failed never published its rules).
+# SSH is left out on purpose: repeated test connections would count
+# against fail2ban and the rate limit.
+- name: Connect to the other servers' firewalled ports
+  ansible.builtin.shell: |
+    timeout 2 bash -c '</dev/tcp/{{ hostvars[item.0].lab_ip }}/{{ item.1 }}' 2>/dev/null
+    case $? in 0) echo open ;; 124) echo dropped ;; *) echo refused ;; esac
+  args:
+    executable: /bin/bash
+  register: firewall_verify_probes
+  changed_when: false
+  check_mode: false
+  loop: "{{ ansible_play_hosts | difference([inventory_hostname]) | product(firewall_verify_ports) | list }}"
+  loop_control:
+    label: "{{ item.0 }}:{{ item.1 }}"
+  vars:
+    firewall_verify_ports: >-
+      {{ ansible_play_hosts | map('extract', hostvars, 'firewall_verify_rules')
+         | flatten | map(attribute='port') | select('number') | unique | sort }}
+
+- name: Check each port is open exactly when the other server's rules allow this one
+  ansible.builtin.assert:
+    that: (item.stdout != 'dropped') == firewall_verify_allowed
+    fail_msg: >-
+      {{ inventory_hostname }} -> {{ item.item.0 }}:{{ item.item.1 }} was {{ item.stdout }},
+      expected {{ 'allowed' if firewall_verify_allowed else 'dropped' }}
+    quiet: true
+  loop: "{{ firewall_verify_probes.results }}"
+  loop_control:
+    label: "{{ item.item.0 }}:{{ item.item.1 }} {{ item.stdout }}"
+  vars:
+    firewall_verify_sources: >-
+      {{ hostvars[item.item.0].firewall_verify_rules
+         | selectattr('port', '==', item.item.1) | map(attribute='from') | flatten }}
+    firewall_verify_allowed: "{{ 'any' in firewall_verify_sources or lab_ip in firewall_verify_sources }}"

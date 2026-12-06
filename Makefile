@@ -6,6 +6,8 @@
 #   make check   dry run: show what would change, change nothing
 #   make lint    ansible-lint
 #   make test    shellcheck + pytest for scripts/
+#   make verify  check the end state on every server (changes nothing)
+#   make idempotence  apply again and fail if anything changed
 #   make reset   destroy and recreate the lab (fresh servers)
 
 SHELL := /bin/bash
@@ -23,7 +25,7 @@ ADMIN_KEY := $(HOME)/.ssh/lsa_admin
 export ANSIBLE_CONFIG := $(CURDIR)/ansible.cfg
 export PATH := $(ANSIBLE_BIN):$(PATH)
 
-.PHONY: key up down reset ping apply check lint test
+.PHONY: key up down reset ping apply check lint test verify idempotence
 
 key:
 	@test -f $(KEY) || ssh-keygen -t ed25519 -N '' -C lsa-lab -f $(KEY)
@@ -53,5 +55,11 @@ lint:
 	ansible-lint
 
 test:
-	shellcheck scripts/*.sh
+	shellcheck scripts/*.sh tests/*.sh
 	pytest -q tests/
+
+verify:
+	ansible-playbook playbooks/verify.yml --limit '$(LIMIT)'
+
+idempotence:
+	tests/idempotence.sh --limit '$(LIMIT)'

@@ -1,0 +1,5 @@
+---
+# users_list entries without state, or with state: present.
+users_present: >-
+  {{ users_list | rejectattr('state', 'defined') | list
+     + users_list | selectattr('state', 'defined') | selectattr('state', '==', 'present') | list }}

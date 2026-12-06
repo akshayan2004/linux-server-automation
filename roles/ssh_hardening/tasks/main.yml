@@ -31,3 +31,8 @@
     mode: "0644"
     validate: /usr/sbin/sshd -t -f %s
   notify: Reload sshd
+
+# The drop-in only wins if no other file in sshd_config.d sorts before it and
+# sets the same thing. Check what sshd will really use and fail loudly if not.
+- name: Check the hardening is what sshd will use
+  ansible.builtin.include_tasks: verify.yml

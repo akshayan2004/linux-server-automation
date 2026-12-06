@@ -1,0 +1,37 @@
+---
+- name: Read services
+  ansible.builtin.service_facts:
+
+- name: Check fail2ban runs and nftables.service stays off
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.services['fail2ban.service'].state == 'running'
+      - ansible_facts.services['fail2ban.service'].status == 'enabled'
+      - ansible_facts.services['nftables.service'].status != 'enabled'
+    fail_msg: fail2ban is not running/enabled, or nftables.service is enabled (it would flush ufw's rules)
+    quiet: true
+
+# Ask the running fail2ban, not the config files: this is what it enforces now.
+- name: Read the live sshd jail settings
+  ansible.builtin.command: fail2ban-client get sshd {{ item }}
+  register: fail2ban_verify_jail
+  changed_when: false
+  check_mode: false
+  loop: [maxretry, findtime, bantime, ignoreip]
+
+- name: Check the sshd jail settings
+  ansible.builtin.assert:
+    that:
+      - (fail2ban_verify_jail.results[0].stdout | trim) == (fail2ban_maxretry | string)
+      - (fail2ban_verify_jail.results[1].stdout | trim) == (fail2ban_verify_findtime | string)
+      - (fail2ban_verify_jail.results[2].stdout | trim) == (fail2ban_verify_bantime | string)
+      - fail2ban_ignoreip | reject('in', fail2ban_verify_jail.results[3].stdout) | list | length == 0
+    fail_msg: >-
+      sshd jail has maxretry={{ fail2ban_verify_jail.results[0].stdout }}
+      findtime={{ fail2ban_verify_jail.results[1].stdout }} bantime={{ fail2ban_verify_jail.results[2].stdout }}
+      ignoreip={{ fail2ban_verify_jail.results[3].stdout_lines[1:] }}
+    quiet: true
+  vars:
+    fail2ban_verify_units: {s: 1, m: 60, h: 3600, d: 86400, w: 604800}
+    fail2ban_verify_findtime: "{{ fail2ban_findtime[:-1] | int * fail2ban_verify_units[fail2ban_findtime[-1]] }}"
+    fail2ban_verify_bantime: "{{ fail2ban_bantime[:-1] | int * fail2ban_verify_units[fail2ban_bantime[-1]] }}"

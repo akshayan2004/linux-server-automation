@@ -1,0 +1,70 @@
+---
+- name: Read accounts, passwords and groups
+  ansible.builtin.getent:
+    database: "{{ item }}"
+  loop: [passwd, shadow, group]
+
+- name: Check present accounts exist and absent ones are gone
+  ansible.builtin.assert:
+    that: >-
+      (item.name in ansible_facts.getent_passwd)
+      == (item.state | default('present') == 'present')
+    fail_msg: "{{ item.name }} should be {{ item.state | default('present') }}"
+    quiet: true
+  loop: "{{ users_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Check passwords are locked and admin group membership is exact
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.getent_shadow[item.name][0] is match('[!*]')
+      - (item.name in users_verify_admins) == (item.admin | default(false) | bool)
+    fail_msg: "{{ item.name }}: password not locked, or wrong {{ users_admin_group }} membership"
+    quiet: true
+  vars:
+    users_verify_admins: "{{ ansible_facts.getent_group[users_admin_group][2].split(',') }}"
+  loop: "{{ users_present }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Read each account's authorized_keys
+  ansible.builtin.slurp:
+    src: "{{ ansible_facts.getent_passwd[item.name][4] }}/.ssh/authorized_keys"
+  register: users_verify_keys
+  loop: "{{ users_present }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Check each account has exactly its listed keys
+  ansible.builtin.assert:
+    that: >-
+      (item.content | b64decode).splitlines() | map('trim') | select | sort
+      == item.item.ssh_keys | map('trim') | sort
+    fail_msg: "{{ item.item.name }}: authorized_keys does not match ssh_keys"
+    quiet: true
+  loop: "{{ users_verify_keys.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+# sudo -l shows what sudo will really allow, after every sudoers file is read.
+- name: Ask sudo what each account may run
+  ansible.builtin.command: sudo -l -U {{ item.name }}
+  register: users_verify_sudo
+  changed_when: false
+  check_mode: false
+  loop: "{{ users_present }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Check admins have sudo and everyone else has none
+  ansible.builtin.assert:
+    that: >-
+      (item.stdout is search('\(ALL : ALL\) ' ~ ('NOPASSWD: ' if users_sudo_nopasswd else '') ~ 'ALL'))
+      if item.item.admin | default(false) | bool
+      else (item.stdout is search('is not allowed to run sudo'))
+    fail_msg: "{{ item.item.name }}: sudo rights are not as configured"
+    quiet: true
+  loop: "{{ users_verify_sudo.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"

@@ -1,0 +1,35 @@
+---
+# sshd -T prints the settings sshd really uses after merging every config file.
+# A drop-in that sorts before 10-hardening.conf would win, and this catches it.
+- name: Read the effective sshd settings
+  ansible.builtin.command: /usr/sbin/sshd -T
+  register: ssh_hardening_verify_effective
+  changed_when: false
+  check_mode: false
+
+- name: Check each hardening setting is in effect
+  ansible.builtin.assert:
+    that: ssh_hardening_verify_effective.stdout is search('(?mi)^' ~ item.key ~ ' ' ~ item.value ~ '$')
+    fail_msg: >-
+      sshd uses '{{ ssh_hardening_verify_effective.stdout | regex_search('(?mi)^' ~ item.key ~ ' .*$') }}',
+      expected '{{ item.key }} {{ item.value }}'. Another file in /etc/ssh/sshd_config.d may override it.
+    quiet: true
+  loop: "{{ ssh_hardening_expected | dict2items }}"
+  vars:
+    ssh_hardening_yes_no: {true: "yes", false: "no"}
+    ssh_hardening_expected:
+      permitrootlogin: "{{ ssh_hardening_permit_root_login }}"
+      pubkeyauthentication: "yes"
+      passwordauthentication: "{{ ssh_hardening_yes_no[ssh_hardening_password_authentication | bool] }}"
+      kbdinteractiveauthentication: "{{ ssh_hardening_yes_no[ssh_hardening_password_authentication | bool] }}"
+      permitemptypasswords: "no"
+      maxauthtries: "{{ ssh_hardening_max_auth_tries }}"
+      logingracetime: "{{ ssh_hardening_login_grace_time }}"
+      clientaliveinterval: "{{ ssh_hardening_client_alive_interval }}"
+      clientalivecountmax: "{{ ssh_hardening_client_alive_count_max }}"
+      x11forwarding: "{{ ssh_hardening_yes_no[ssh_hardening_x11_forwarding | bool] }}"
+      allowagentforwarding: "{{ ssh_hardening_yes_no[ssh_hardening_agent_forwarding | bool] }}"
+      allowtcpforwarding: "{{ ssh_hardening_yes_no[ssh_hardening_tcp_forwarding | bool] }}"
+      loglevel: "{{ ssh_hardening_log_level }}"
+  loop_control:
+    label: "{{ item.key }} {{ item.value }}"

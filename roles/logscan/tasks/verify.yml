@@ -1,0 +1,38 @@
+---
+- name: Read the scanner
+  ansible.builtin.stat:
+    path: "{{ logscan_script_path }}"
+  register: logscan_verify_stat
+
+- name: Read the cron file
+  ansible.builtin.slurp:
+    src: /etc/cron.d/logscan
+  register: logscan_verify_cron
+
+- name: Check the scanner is installed and scheduled hourly
+  ansible.builtin.assert:
+    that:
+      - logscan_verify_stat.stat.mode == '0755' and logscan_verify_stat.stat.pw_name == 'root'
+      - (logscan_verify_cron.content | b64decode) is search(logscan_verify_line)
+    fail_msg: logscan is not installed 0755 root or not scheduled hourly
+    quiet: true
+  vars:
+    logscan_verify_line: >-
+      (?m)^{{ logscan_minute }} \* \* \* \* root {{ logscan_script_path | regex_escape }} --since 60m --syslog
+
+# A real run. WARNING/CRITICAL are fine here (they report on the server); only
+# UNKNOWN (3) means logscan can't do its job, e.g. it can't read auth.log.
+- name: Run the scanner once
+  ansible.builtin.command: "{{ logscan_script_path }} --json"
+  register: logscan_verify_run
+  changed_when: false
+  check_mode: false
+  failed_when: logscan_verify_run.rc not in [0, 1, 2]
+
+- name: Check the scanner read the auth log and the disks
+  ansible.builtin.assert:
+    that:
+      - (logscan_verify_run.stdout | from_json).ssh is defined
+      - (logscan_verify_run.stdout | from_json).disks | length == logscan_mounts | length
+    fail_msg: "logscan output is incomplete: {{ logscan_verify_run.stdout }}"
+    quiet: true
