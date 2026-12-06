@@ -1,0 +1,29 @@
+---
+# Baseline every server gets. Override per group in inventory group_vars.
+
+common_timezone: America/Regina
+
+common_packages:
+  - ca-certificates
+  - curl
+  - git
+  - htop
+  - jq
+  - less
+  - lsof
+  - tmux
+  - unzip
+  - vim
+  - cron
+  - logrotate
+  - tzdata
+  - rsyslog            # writes /var/log/auth.log, which fail2ban and logscan read
+  - systemd-timesyncd  # NTP; skips itself inside containers (ConditionVirtualization)
+  - unattended-upgrades
+
+# Cap the systemd journal so logs can't fill the disk.
+common_journal_max_use: 200M
+
+# Security updates install daily. Reboots stay manual unless turned on here.
+common_auto_reboot: false
+common_auto_reboot_time: "03:30"

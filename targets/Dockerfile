@@ -18,6 +18,14 @@ RUN systemctl mask \
       systemd-modules-load.service sys-kernel-config.mount sys-kernel-debug.mount \
       systemd-remount-fs.service getty.target console-getty.service
 
+# The lab is privileged, so it shares the host's kernel settings. Stop systemd
+# from touching kernel-wide state: systemd-binfmt clears every binfmt_misc entry
+# when the container stops (on WSL that removes the entry that runs .exe files),
+# and systemd-sysctl would apply this image's kernel.* settings to the host.
+RUN systemctl mask \
+      systemd-binfmt.service proc-sys-fs-binfmt_misc.automount proc-sys-fs-binfmt_misc.mount \
+      systemd-sysctl.service
+
 # Cloud-image style default user: key login only, passwordless sudo.
 RUN usermod -p '*' ubuntu \
  && echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-cloud-init-users \

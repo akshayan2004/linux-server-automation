@@ -1,0 +1,92 @@
+---
+- name: Refresh the apt package index (at most once an hour)
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+
+# Written as files (what dpkg-reconfigure tzdata does) rather than with
+# timedatectl: timedatectl also pushes the zone into the kernel, and the first
+# time that happens after boot the kernel shifts the clock by the UTC offset.
+# In the Docker lab the kernel is shared with the host, so that would move the
+# host's clock by hours.
+- name: Check the timezone exists
+  ansible.builtin.stat:
+    path: /usr/share/zoneinfo/{{ common_timezone }}
+  register: common_tz_file
+
+- name: Fail on an unknown timezone
+  ansible.builtin.assert:
+    that: common_tz_file.stat.exists
+    fail_msg: "Unknown timezone {{ common_timezone }}"
+    quiet: true
+
+- name: Point /etc/localtime at the timezone
+  ansible.builtin.file:
+    src: /usr/share/zoneinfo/{{ common_timezone }}
+    dest: /etc/localtime
+    state: link
+    force: true
+
+- name: Record the timezone name in /etc/timezone
+  ansible.builtin.copy:
+    content: "{{ common_timezone }}\n"
+    dest: /etc/timezone
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable and start base services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - cron
+    - rsyslog
+
+# timesyncd skips itself in containers (ConditionVirtualization=!container), so
+# "started" would report a change on every run there. Enable it everywhere,
+# require it running only on real machines.
+- name: Enable NTP time sync
+  ansible.builtin.systemd_service:
+    name: systemd-timesyncd
+    enabled: true
+    state: "{{ omit if common_in_container else 'started' }}"
+
+- name: Create the journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Make the journal persistent and size-capped
+  ansible.builtin.template:
+    src: journald.conf.j2
+    dest: /etc/systemd/journald.conf.d/50-size-cap.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald
+
+- name: Turn on daily package list refresh and unattended upgrades
+  ansible.builtin.template:
+    src: 20auto-upgrades.j2
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure what unattended-upgrades installs and when it reboots
+  ansible.builtin.template:
+    src: 52unattended-upgrades-local.j2
+    dest: /etc/apt/apt.conf.d/52unattended-upgrades-local
+    owner: root
+    group: root
+    mode: "0644"

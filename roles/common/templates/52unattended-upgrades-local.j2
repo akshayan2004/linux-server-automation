@@ -1,0 +1,8 @@
+// {{ ansible_managed }}
+// Overrides for /etc/apt/apt.conf.d/50unattended-upgrades (the distro default,
+// which already limits upgrades to the -security pocket).
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "{{ common_auto_reboot | lower }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ common_auto_reboot_time }}";
+Unattended-Upgrade::SyslogEnable "true";

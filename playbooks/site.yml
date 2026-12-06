@@ -1,0 +1,10 @@
+---
+# Full server setup. Safe to run any number of times (idempotent).
+#   make apply                     all servers
+#   make apply LIMIT=web           one group or host
+
+- name: Baseline for every server
+  hosts: all
+  become: true
+  roles:
+    - common

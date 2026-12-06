@@ -2,7 +2,9 @@
 #   make key     create the lab SSH key (once)
 #   make up      build and start the 3 lab servers
 #   make ping    check Ansible can reach them
-#   make apply   run the full playbook
+#   make apply   run the full playbook (LIMIT=web1 for one host or group)
+#   make check   dry run: show what would change, change nothing
+#   make lint    ansible-lint
 #   make reset   destroy and recreate the lab (fresh servers)
 
 SHELL := /bin/bash
@@ -17,7 +19,7 @@ KEY := $(HOME)/.ssh/lsa_dev
 export ANSIBLE_CONFIG := $(CURDIR)/ansible.cfg
 export PATH := $(ANSIBLE_BIN):$(PATH)
 
-.PHONY: key up down reset ping apply
+.PHONY: key up down reset ping apply check lint
 
 key:
 	@test -f $(KEY) || ssh-keygen -t ed25519 -N '' -C lsa-lab -f $(KEY)
@@ -34,5 +36,13 @@ reset: down up
 ping:
 	ansible all -m ansible.builtin.ping
 
+LIMIT ?= all
+
 apply:
-	ansible-playbook playbooks/site.yml
+	ansible-playbook playbooks/site.yml --limit '$(LIMIT)'
+
+check:
+	ansible-playbook playbooks/site.yml --limit '$(LIMIT)' --check --diff
+
+lint:
+	ansible-lint
