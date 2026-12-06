@@ -1,0 +1,74 @@
+---
+- name: Check every account entry
+  ansible.builtin.assert:
+    that:
+      - item.name is match('^[a-z_][a-z0-9_-]*$')
+      - item.name != 'root'
+      - item.state | default('present') in ['present', 'absent']
+      - item.state | default('present') == 'absent' or item.ssh_keys | default([]) | length > 0
+    fail_msg: >-
+      {{ item.name | default('?') }}: needs a valid login name and at least one SSH key
+      (accounts have no password, so a user with no key could never log in)
+    quiet: true
+  loop: "{{ users_list }}"
+  loop_control:
+    label: "{{ item.name | default('?') }}"
+
+# The account Ansible logs in as is the way back in if something goes wrong:
+# this role must never delete it or replace its keys.
+- name: Refuse to manage the account Ansible connects as
+  ansible.builtin.assert:
+    that: ansible_user not in users_list | map(attribute='name')
+    fail_msg: "{{ ansible_user }} is the connection user; remove it from users_list"
+    quiet: true
+  when: ansible_user is defined
+
+- name: Create the admin group
+  ansible.builtin.group:
+    name: "{{ users_admin_group }}"
+    state: present
+
+- name: Let the admin group use sudo
+  ansible.builtin.template:
+    src: sudoers.j2
+    dest: /etc/sudoers.d/{{ users_admin_group }}
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Create or update accounts
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    comment: "{{ item.comment | default(omit) }}"
+    shell: "{{ users_shell }}"
+    groups: "{{ item.groups | default([]) + ([users_admin_group] if item.admin | default(false) else []) }}"
+    append: false
+    password_lock: true
+    create_home: true
+    state: present
+  loop: "{{ users_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.state | default('present') == 'present'
+
+- name: Install SSH keys (keys not listed are removed)
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item.ssh_keys | join('\n') }}"
+    exclusive: true
+    state: present
+  loop: "{{ users_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.state | default('present') == 'present'
+
+- name: Remove accounts marked absent
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    state: absent
+    remove: true
+  loop: "{{ users_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.state | default('present') == 'absent'

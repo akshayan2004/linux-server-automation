@@ -3,8 +3,11 @@
 #   make apply                     all servers
 #   make apply LIMIT=web           one group or host
 
+# users runs before ssh_hardening so admin keys are in place before passwords go off.
 - name: Baseline for every server
   hosts: all
   become: true
   roles:
     - common
+    - users
+    - ssh_hardening

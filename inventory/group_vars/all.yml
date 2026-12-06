@@ -1,0 +1,9 @@
+---
+# Lab accounts. On real servers each admin's public key goes here as text (public
+# keys are not secret). The lab key is made per machine by `make key`.
+users_list:
+  - name: akshayan
+    comment: Akshayan Manoharan
+    admin: true
+    ssh_keys:
+      - "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') + '/.ssh/lsa_admin.pub') }}"

@@ -1,0 +1,14 @@
+---
+# Both listen to "Reload sshd" and run in this order: a config that fails the
+# full check stops the play before sshd ever loads it.
+- name: Check the full sshd config
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+  listen: Reload sshd
+
+# Reload, not restart: open sessions (including Ansible's) stay connected.
+- name: Reload the SSH service
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+  listen: Reload sshd

@@ -1,0 +1,15 @@
+---
+# Accounts to manage. Each entry:
+#   name:     login name (required)
+#   comment:  full name (optional)
+#   admin:    true puts the user in users_admin_group, which can use sudo (default false)
+#   groups:   other groups (optional). Exact: groups not listed are removed.
+#   ssh_keys: public keys (required unless absent). Exact: keys not listed are removed.
+#   state:    present (default) or absent (deletes the account and its home)
+users_list: []
+
+users_admin_group: admins
+users_shell: /bin/bash
+
+# Accounts have no password (key login only), so sudo has nothing to ask for.
+users_sudo_nopasswd: true

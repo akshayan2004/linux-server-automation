@@ -1,0 +1,17 @@
+---
+# Written to /etc/ssh/sshd_config.d/10-hardening.conf. For each setting sshd keeps
+# the FIRST value it reads, and it reads the drop-ins (in name order) before the
+# rest of sshd_config. So 10- wins over the distro file and over cloud-image
+# drop-ins such as 50-cloudimg-settings.conf, which can turn passwords back on.
+ssh_hardening_permit_root_login: "no"
+ssh_hardening_password_authentication: false
+ssh_hardening_max_auth_tries: 3
+ssh_hardening_login_grace_time: 30
+# Drop dead sessions: probe every 5 min, disconnect after 2 missed replies.
+ssh_hardening_client_alive_interval: 300
+ssh_hardening_client_alive_count_max: 2
+ssh_hardening_x11_forwarding: false
+ssh_hardening_agent_forwarding: false
+ssh_hardening_tcp_forwarding: false
+# VERBOSE logs the fingerprint of the key used for each login (who logged in).
+ssh_hardening_log_level: VERBOSE

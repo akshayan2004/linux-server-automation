@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+PermitRootLogin {{ ssh_hardening_permit_root_login }}
+PubkeyAuthentication yes
+PasswordAuthentication {{ 'yes' if ssh_hardening_password_authentication else 'no' }}
+# Keyboard-interactive is the other way PAM asks for a password.
+KbdInteractiveAuthentication {{ 'yes' if ssh_hardening_password_authentication else 'no' }}
+PermitEmptyPasswords no
+MaxAuthTries {{ ssh_hardening_max_auth_tries }}
+LoginGraceTime {{ ssh_hardening_login_grace_time }}
+ClientAliveInterval {{ ssh_hardening_client_alive_interval }}
+ClientAliveCountMax {{ ssh_hardening_client_alive_count_max }}
+X11Forwarding {{ 'yes' if ssh_hardening_x11_forwarding else 'no' }}
+AllowAgentForwarding {{ 'yes' if ssh_hardening_agent_forwarding else 'no' }}
+AllowTcpForwarding {{ 'yes' if ssh_hardening_tcp_forwarding else 'no' }}
+LogLevel {{ ssh_hardening_log_level }}

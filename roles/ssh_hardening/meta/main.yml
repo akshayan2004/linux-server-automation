@@ -1,0 +1,9 @@
+galaxy_info:
+  author: Akshayan Manoharan
+  description: Key-only SSH, no root login, limited auth tries, via an sshd drop-in
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions: [noble]
+dependencies: []
