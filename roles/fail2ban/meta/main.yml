@@ -1,0 +1,9 @@
+galaxy_info:
+  author: Akshayan Manoharan
+  description: fail2ban sshd jail with growing bans for repeat offenders
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions: [noble]
+dependencies: []

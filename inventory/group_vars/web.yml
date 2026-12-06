@@ -1,0 +1,4 @@
+---
+firewall_allow:
+  - {port: 80, proto: tcp, from: [any], comment: http}
+  - {port: 443, proto: tcp, from: [any], comment: https}

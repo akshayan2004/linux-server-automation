@@ -1,0 +1,16 @@
+---
+# Ban an IP after maxretry failed SSH logins within findtime.
+fail2ban_maxretry: 5
+fail2ban_findtime: 10m
+fail2ban_bantime: 1h
+
+# Repeat offenders: each new ban is longer than the last, up to maxtime.
+fail2ban_bantime_increment: true
+fail2ban_bantime_maxtime: 1w
+
+# Never banned, on top of localhost (admin office, VPN or bastion addresses).
+fail2ban_ignoreip: []
+
+# aggressive also counts key-only failures and pre-auth disconnects, which is
+# all an attacker can produce once passwords are off.
+fail2ban_sshd_mode: aggressive

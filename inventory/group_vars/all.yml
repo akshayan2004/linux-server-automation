@@ -7,3 +7,10 @@ users_list:
     admin: true
     ssh_keys:
       - "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') + '/.ssh/lsa_admin.pub') }}"
+
+# Where admins connect from. In the lab every SSH connection (Ansible's included)
+# arrives from the Docker network gateway, so it must never be rate-limited or banned.
+admin_sources:
+  - 172.30.0.1
+firewall_ssh_trusted: "{{ admin_sources }}"
+fail2ban_ignoreip: "{{ admin_sources }}"

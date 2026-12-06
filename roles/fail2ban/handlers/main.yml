@@ -1,0 +1,12 @@
+---
+# Same pattern as sshd: test the whole config, then reload (a bad config stops here).
+- name: Check the fail2ban config
+  ansible.builtin.command: fail2ban-client --test
+  changed_when: false
+  listen: Reload fail2ban
+
+- name: Reload the fail2ban service
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    state: reloaded
+  listen: Reload fail2ban

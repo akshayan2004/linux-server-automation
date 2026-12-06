@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+# Read after jail.conf and jail.d/defaults-debian.conf (backend = systemd,
+# banaction = nftables), so only the settings that differ are here.
+[DEFAULT]
+ignoreip = 127.0.0.1/8 ::1{% for ip in fail2ban_ignoreip %} {{ ip }}{% endfor %}
+
+maxretry = {{ fail2ban_maxretry }}
+findtime = {{ fail2ban_findtime }}
+bantime = {{ fail2ban_bantime }}
+bantime.increment = {{ fail2ban_bantime_increment | lower }}
+bantime.maxtime = {{ fail2ban_bantime_maxtime }}
+
+[sshd]
+enabled = true
+mode = {{ fail2ban_sshd_mode }}

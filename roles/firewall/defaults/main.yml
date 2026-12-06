@@ -1,0 +1,21 @@
+---
+# ufw: drop everything coming in except the rules below, allow everything going out.
+# SSH rules are added before the firewall is turned on, so the run that turns it
+# on can't cut off its own connection.
+firewall_ssh_port: 22
+
+# Sources that may SSH without a rate limit (office, VPN or bastion addresses).
+firewall_ssh_trusted: []
+
+# Everyone else: ufw "limit" blocks an IP that opens 6+ connections in 30 s.
+firewall_ssh_limit: true
+
+# Extra allow rules. Each entry:
+#   port:    port number or range like 6000:6007 (required)
+#   proto:   tcp (default) or udp
+#   from:    list of sources: IPs, CIDRs or "any" (required, so it's never a surprise)
+#   comment: shown in `ufw status`
+#   delete:  true removes the rule. Rules just dropped from the list stay in place.
+firewall_allow: []
+
+firewall_logging: low

@@ -1,0 +1,7 @@
+---
+# PostgreSQL only from the web servers' private addresses.
+firewall_allow:
+  - port: 5432
+    proto: tcp
+    from: "{{ groups['web'] | map('extract', hostvars, 'lab_ip') | list }}"
+    comment: postgres from web

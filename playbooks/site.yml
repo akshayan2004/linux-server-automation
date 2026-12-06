@@ -3,7 +3,8 @@
 #   make apply                     all servers
 #   make apply LIMIT=web           one group or host
 
-# users runs before ssh_hardening so admin keys are in place before passwords go off.
+# Order matters: admin keys are in place before passwords go off (users before
+# ssh_hardening), and SSH is allowed before the firewall turns on (inside firewall).
 - name: Baseline for every server
   hosts: all
   become: true
@@ -11,3 +12,5 @@
     - common
     - users
     - ssh_hardening
+    - firewall
+    - fail2ban

@@ -1,0 +1,72 @@
+---
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Check every allow rule
+  ansible.builtin.assert:
+    that:
+      - item.port is defined
+      - item.from is defined and item.from is not string and item.from | length > 0
+      - item.proto | default('tcp') in ['tcp', 'udp']
+    fail_msg: "Rule {{ item }} needs a port and a from list"
+    quiet: true
+  loop: "{{ firewall_allow }}"
+
+# Inserted at the top: ufw uses the first rule that matches, so these must come
+# before the rate-limited rule below. (A plain "insert 1" fails while ufw has no
+# rules yet; relative to first-ipv4 the module falls back to a normal add.)
+- name: Allow SSH from trusted sources (no rate limit)
+  community.general.ufw:
+    rule: allow
+    port: "{{ firewall_ssh_port | string }}"
+    proto: tcp
+    from_ip: "{{ item }}"
+    insert: 0
+    insert_relative_to: first-ipv4
+    comment: ssh trusted
+  loop: "{{ firewall_ssh_trusted }}"
+
+- name: Allow SSH from anywhere
+  community.general.ufw:
+    rule: "{{ 'limit' if firewall_ssh_limit else 'allow' }}"
+    port: "{{ firewall_ssh_port | string }}"
+    proto: tcp
+    comment: ssh
+
+- name: Apply the extra allow rules
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.0.port | string }}"
+    proto: "{{ item.0.proto | default('tcp') }}"
+    from_ip: "{{ item.1 }}"
+    comment: "{{ item.0.comment | default(omit) }}"
+    delete: "{{ item.0.delete | default(false) }}"
+  loop: "{{ firewall_allow | subelements('from') }}"
+  loop_control:
+    label: "{{ item.0.port }}/{{ item.0.proto | default('tcp') }} from {{ item.1 }}"
+
+# Written to /etc/default/ufw instead of using the ufw module's "default" option,
+# which runs `ufw default ...` (a full firewall reload) on every run even when
+# nothing changes. This way the reload happens only when a policy changes.
+- name: Set the default policies (drop in, allow out, drop forwarded)
+  ansible.builtin.lineinfile:
+    path: /etc/default/ufw
+    regexp: "^{{ item.key }}="
+    line: '{{ item.key }}="{{ item.value }}"'
+  loop:
+    - {key: DEFAULT_INPUT_POLICY, value: DROP}
+    - {key: DEFAULT_OUTPUT_POLICY, value: ACCEPT}
+    - {key: DEFAULT_FORWARD_POLICY, value: DROP}
+  loop_control:
+    label: "{{ item.key }}={{ item.value }}"
+  notify: Reload ufw
+
+- name: Set firewall logging
+  community.general.ufw:
+    logging: "{{ firewall_logging }}"
+
+- name: Turn the firewall on (and on at boot)
+  community.general.ufw:
+    state: enabled

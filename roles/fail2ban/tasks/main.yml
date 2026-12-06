@@ -1,0 +1,42 @@
+---
+# nftables provides the `nft` command fail2ban bans with (Ubuntu's default
+# banaction). Real Ubuntu servers already have it; the lab image doesn't.
+- name: Install fail2ban and nftables
+  ansible.builtin.apt:
+    name:
+      - fail2ban
+      - nftables
+    state: present
+
+# nftables.service loads /etc/nftables.conf, which starts with "flush ruleset":
+# that would wipe ufw's rules (ufw uses the same nftables backend). Keep it off.
+- name: Keep the nftables service off
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: false
+
+- name: Write the fail2ban settings
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.d/hardening.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload fail2ban
+
+# Ubuntu 24.04's fail2ban warns "'allowipv6' not defined" at every start
+# unless this is set; auto is the default it falls back to anyway.
+- name: Set allowipv6 (silences a startup warning)
+  ansible.builtin.template:
+    src: allowipv6.local.j2
+    dest: /etc/fail2ban/fail2ban.d/allowipv6.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload fail2ban
+
+- name: Enable and start fail2ban
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    enabled: true
+    state: started
