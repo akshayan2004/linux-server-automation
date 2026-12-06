@@ -1,0 +1,8 @@
+---
+# Arguments for the hourly cron job, every value shell-quoted.
+logscan_args: >-
+  {{ (['--since', '60m', '--syslog',
+       '--max-failures', logscan_max_failures | string,
+       '--disk-warn', logscan_disk_warn | string,
+       '--disk-crit', logscan_disk_crit | string]
+      + logscan_mounts | map('quote') | map('regex_replace', '^', '--mount ') | list) | join(' ') }}

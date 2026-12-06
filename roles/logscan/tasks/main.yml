@@ -1,0 +1,19 @@
+---
+# Standard library only, so the python3 Ubuntu ships is enough.
+- name: Install the log scanner
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/logscan.py"
+    dest: "{{ logscan_script_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+# The result goes to syslog with a matching priority (warning, crit), so
+# `journalctl -t logscan -p warning` lists only the problems.
+- name: Schedule the hourly log scan
+  ansible.builtin.cron:
+    name: hourly log scan
+    cron_file: logscan
+    user: root
+    minute: "{{ logscan_minute }}"
+    job: "{{ logscan_script_path }} {{ logscan_args }} >/dev/null 2>&1"

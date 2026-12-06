@@ -1,0 +1,15 @@
+---
+# WARNING when one IP has this many failed SSH logins in the last hour.
+logscan_max_failures: 10
+
+# Space or inode use on these mounts: WARNING / CRITICAL at these percentages.
+logscan_mounts:
+  - /
+logscan_disk_warn: 80
+logscan_disk_crit: 90
+
+# Runs every hour over the last 60 minutes, so each log line is looked at once.
+# The minute is fixed per host (seeded by its name), like the backup job.
+logscan_minute: "{{ 59 | random(seed=inventory_hostname + '-logscan') }}"
+
+logscan_script_path: /usr/local/sbin/logscan

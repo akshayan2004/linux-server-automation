@@ -15,3 +15,4 @@
     - firewall
     - fail2ban
     - backup
+    - logscan
