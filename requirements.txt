@@ -1,2 +1,4 @@
 ansible>=11,<12
 ansible-lint>=25
+pytest>=8
+shellcheck-py>=0.10

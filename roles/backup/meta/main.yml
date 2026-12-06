@@ -1,0 +1,9 @@
+galaxy_info:
+  author: Akshayan Manoharan
+  description: Nightly checksummed backups with rotation and a weekly verify, via cron
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions: [noble]
+dependencies: []

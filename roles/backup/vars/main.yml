@@ -1,0 +1,6 @@
+---
+# Arguments for the nightly cron job, every value shell-quoted.
+backup_args: >-
+  {{ (['-l', '-d', backup_dest | quote, '-k', backup_keep | string]
+      + backup_excludes | map('quote') | map('regex_replace', '^', '-x ') | list
+      + backup_sources | map('quote') | list) | join(' ') }}

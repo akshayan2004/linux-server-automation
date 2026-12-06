@@ -5,6 +5,7 @@
 #   make apply   run the full playbook (LIMIT=web1 for one host or group)
 #   make check   dry run: show what would change, change nothing
 #   make lint    ansible-lint
+#   make test    shellcheck + pytest for scripts/
 #   make reset   destroy and recreate the lab (fresh servers)
 
 SHELL := /bin/bash
@@ -22,7 +23,7 @@ ADMIN_KEY := $(HOME)/.ssh/lsa_admin
 export ANSIBLE_CONFIG := $(CURDIR)/ansible.cfg
 export PATH := $(ANSIBLE_BIN):$(PATH)
 
-.PHONY: key up down reset ping apply check lint
+.PHONY: key up down reset ping apply check lint test
 
 key:
 	@test -f $(KEY) || ssh-keygen -t ed25519 -N '' -C lsa-lab -f $(KEY)
@@ -50,3 +51,7 @@ check:
 
 lint:
 	ansible-lint
+
+test:
+	shellcheck scripts/*.sh
+	pytest -q tests/

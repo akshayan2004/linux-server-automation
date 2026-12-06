@@ -1,0 +1,20 @@
+---
+# What to back up and where. Note: DEST is on the same disk; copying it off the
+# server (rsync, S3) is the next layer and not part of this role.
+backup_sources:
+  - /etc
+  - /home
+  - /root
+backup_excludes: []
+backup_dest: /var/backups/server-backup
+backup_keep: 7
+
+# Nightly at backup_hour:backup_minute. The minute is picked per host (seeded by
+# its name, so it never changes between runs) to spread the servers over the hour.
+backup_hour: 2
+backup_minute: "{{ 59 | random(seed=inventory_hostname) }}"
+
+# Weekly check of every kept backup against its checksum (Sunday, an hour later).
+backup_verify_weekday: 0
+
+backup_script_path: /usr/local/sbin/server-backup
