@@ -1,0 +1,91 @@
+# Lint and unit tests on every push, then the full lab: build 3 fresh servers,
+# apply the playbook, apply it again (must change nothing), verify the end state.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: Lint and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # Same venv path the Makefile expects on a dev machine.
+      - name: Install Ansible, ansible-lint, pytest, shellcheck
+        run: |
+          python -m venv ~/.venvs/ansible
+          ~/.venvs/ansible/bin/pip install -r requirements.txt
+
+      - name: ansible-lint (production profile)
+        run: make lint
+
+      - name: shellcheck + pytest
+        run: make test
+
+  lab:
+    name: Lab (apply, idempotence, verify)
+    needs: static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Ansible
+        run: |
+          python -m venv ~/.venvs/ansible
+          ~/.venvs/ansible/bin/pip install -r requirements.txt
+
+      - name: Build and start the lab (web1, web2, db1)
+        run: make up
+
+      # Containers report "running" before sshd accepts connections.
+      - name: Wait for SSH on every server
+        run: |
+          for _ in $(seq 30); do
+            make ping >/dev/null 2>&1 && { make ping; exit 0; }
+            sleep 2
+          done
+          make ping
+
+      - name: Apply (first run, fresh servers)
+        run: make apply
+
+      - name: Apply again (must change nothing)
+        run: make idempotence
+
+      - name: Verify end state
+        run: make verify
+
+      - name: Server logs on failure
+        if: failure()
+        run: |
+          docker ps -a
+          for h in web1 web2 db1; do
+            echo "::group::$h journal (warnings and worse)"
+            docker exec "lsa-$h" journalctl -b --no-pager -p warning | tail -100 || true
+            echo "::endgroup::"
+          done
