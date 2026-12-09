@@ -1,0 +1,13 @@
+# One extra lab server, web3, for the manual-vs-Ansible timing in docs/manual-setup.md.
+# It is set up by hand from the runbook, then checked with the same verify playbook:
+#   ANSIBLE_INVENTORY=inventory/manual.yml make verify
+# For the automated time, the same fresh server is set up with:
+#   ANSIBLE_INVENTORY=inventory/manual.yml make apply
+all:
+  vars:
+    ansible_host: 127.0.0.1
+    ansible_user: ubuntu
+  children:
+    web:
+      hosts:
+        web3: {ansible_port: 2224, lab_ip: 172.30.0.13}
